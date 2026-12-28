@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FairVUS</title>
+<meta name="claude:search" content="FairVUS is a research tool for human genetics. It checks whether a DNA variant is too common in a single ancestry group to cause a rare inherited disease, using the filtering allele frequency and the maximum credible population allele frequency. It has a calculator for any variant, a table of real gnomAD data for the HBB gene, and an explanation of the method. It looks like a clean scientific dashboard with bar charts.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#FBFAF7;--card:#fff;--ink:#14211F;--mut:#5C6B68;--line:#E2E0D9;--teal:#0B6E63;--orange:#C2410C;--blue:#0F62A8;--warn:#FEF6E7}
+@media(prefers-color-scheme:dark){:root{--bg:#121716;--card:#1A2120;--ink:#E8EAE6;--mut:#9AA8A4;--line:#2B3634;--teal:#4FB3A5;--orange:#F08A4B;--blue:#6BA9DC;--warn:#2A2317}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:'Source Serif 4',Georgia,serif;font-weight:600;line-height:1.25;margin:0}
+a{color:var(--teal)}
+code,.mono{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:.92em}
+.wrap{max-width:1060px;margin:0 auto;padding:0 20px}
+button,input,select{font:inherit;color:inherit}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header.top{border-bottom:1px solid var(--line);background:var(--card)}
+.top .wrap{padding-top:26px;padding-bottom:22px}
+.brand{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.brand h1{font-size:34px;letter-spacing:-.01em}
+.brand .sub{color:var(--mut);font-size:15px}
+.lede{margin:14px 0 0;max-width:62ch;font-size:16.5px}
+.tag{display:inline-block;margin-top:14px;padding:5px 11px;border:1px solid var(--line);border-radius:99px;font-size:13px;color:var(--mut);background:var(--bg)}
+nav.tabs{position:sticky;top:0;z-index:20;background:var(--card);border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
+nav.tabs::-webkit-scrollbar{display:none}
+nav.tabs .wrap{display:flex;gap:4px;padding-top:0;padding-bottom:0}
+nav.tabs button{background:none;border:0;border-bottom:2px solid transparent;padding:13px 12px;cursor:pointer;color:var(--mut);white-space:nowrap;font-size:14.5px}
+nav.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--teal);font-weight:500}
+</style>
+<header class="top"><div class="wrap">
+  <div class="brand"><h1>FairVUS</h1><span class="sub">ancestry-aware variant frequency filtering</span></div>
+  <p class="lede">A rare disease cannot be caused by a variant that is common in healthy people. Frequency databases hold far more Europeans than anyone else, so a variant that is common in one population can still look rare in the worldwide average &mdash; and stays <em>uncertain</em>. FairVUS checks each population separately.</p>
+  <span class="tag">Research tool. It does not classify variants and must not be used for medical decisions.</span>
+</div></header>
+
+<nav class="tabs"><div class="wrap" role="tablist">
+  <button role="tab" aria-selected="true" data-p="check">Check a variant</button>
+  <button role="tab" aria-selected="false" data-p="hbb">Real data: HBB</button>
+  <button role="tab" aria-selected="false" data-p="why">Why it matters</button>
+  <button role="tab" aria-selected="false" data-p="method">Method &amp; limits</button>
+</div></nav>
+
+<style>
+main{padding:28px 0 70px}
+section[hidden]{display:none}
+.grid{display:grid;grid-template-columns:330px 1fr;gap:22px;align-items:start}
+@media(max-width:860px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+.card h2{font-size:19px;margin-bottom:4px}
+.card h3{font-size:15.5px;margin:18px 0 8px}
+.hint{color:var(--mut);font-size:13.5px;margin:4px 0 0}
+label.f{display:block;margin:12px 0 0}
+label.f span{display:block;font-size:13px;color:var(--mut);margin-bottom:4px}
+input[type=number],input[type=text],select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:7px;background:var(--bg)}
+input:focus,select:focus{outline:2px solid var(--teal);outline-offset:1px}
+.seg{display:flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;margin-top:4px}
+.seg button{flex:1;background:var(--bg);border:0;padding:8px;cursor:pointer;font-size:14px;color:var(--mut)}
+.seg button[aria-pressed=true]{background:var(--teal);color:#fff;font-weight:500}
+.limitbox{margin-top:16px;padding:13px;border:1px solid var(--teal);border-radius:9px;background:color-mix(in srgb,var(--teal) 7%,transparent)}
+.limitbox .n{font-family:'JetBrains Mono',monospace;font-size:22px;font-weight:500}
+.limitbox .l{font-size:12.5px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em}
+table.counts{width:100%;border-collapse:collapse;margin-top:8px}
+table.counts th{text-align:left;font-size:12px;color:var(--mut);font-weight:500;padding:4px 6px}
+table.counts td{padding:3px 6px}
+table.counts input{padding:6px 8px;font-family:'JetBrains Mono',monospace;font-size:13px}
+@media(max-width:560px){table.counts th,table.counts td{padding:3px 3px}table.counts input{font-size:11.5px;padding:5px 5px}}
+.verdict{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border-radius:10px;margin-bottom:16px;border:1px solid var(--line)}
+.verdict .dot{width:11px;height:11px;border-radius:99px;margin-top:6px;flex:none}
+.verdict b{display:block;font-size:16px;font-family:'Source Serif 4',serif}
+.verdict p{margin:4px 0 0;font-size:14px;color:var(--mut)}
+.v-flag{background:color-mix(in srgb,var(--orange) 9%,transparent);border-color:color-mix(in srgb,var(--orange) 35%,transparent)}
+.v-flag .dot{background:var(--orange)}
+.v-ok{background:color-mix(in srgb,var(--teal) 7%,transparent)}.v-ok .dot{background:var(--teal)}
+.chip{display:inline-block;padding:2px 8px;border-radius:99px;font-size:11.5px;background:color-mix(in srgb,var(--orange) 15%,transparent);color:var(--orange);font-weight:600;letter-spacing:.02em}
+.ex{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.ex button{background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:6px 12px;cursor:pointer;font-size:13px}
+.ex button:hover{border-color:var(--teal);color:var(--teal)}
+.narr{font-size:14.5px;line-height:1.7;border-top:1px solid var(--line);padding-top:14px;margin-top:4px}
+</style>
+
+<main class="wrap">
+
+<section id="p-check">
+  <div class="grid">
+    <div class="card">
+      <h2>1. The disease</h2>
+      <p class="hint">The limit depends entirely on these. Always use published values and record your source.</p>
+      <label class="f"><span>Preset</span>
+        <select id="preset">
+          <option value="custom">Illustrative limit (set below)</option>
+          <option value="marfan">Marfan syndrome &mdash; FBN1</option>
+          <option value="noonan">Noonan syndrome &mdash; PTPN11</option>
+          <option value="cpvt">CPVT &mdash; RYR2</option>
+        </select>
+      </label>
+      <div id="src" class="hint"></div>
+      <div id="dparams">
+        <div class="seg" id="mode">
+          <button type="button" data-m="dominant" aria-pressed="true">Dominant</button>
+          <button type="button" data-m="recessive" aria-pressed="false">Recessive</button>
+        </div>
+        <label class="f"><span>Disease affects 1 person in</span><input type="number" id="prev" value="3000" min="2" step="1"></label>
+        <label class="f"><span>Largest share of cases from one variant</span><input type="number" id="alle" value="0.015" min="0.0001" max="1" step="0.001"></label>
+        <label class="f"><span>Penetrance (chance a carrier falls ill)</span><input type="number" id="pen" value="0.5" min="0.01" max="1" step="0.05"></label>
+      </div>
+      <label class="f" id="manualwrap"><span>Limit to use (allele frequency)</span><input type="text" id="manual" value="0.001"></label>
+      <div class="limitbox"><div class="l">Highest believable frequency</div><div class="n" id="limit">1.0e-3</div></div>
+    </div>
+
+    <div>
+      <div class="card">
+        <h2>2. The variant</h2>
+        <p class="hint">Allele counts from gnomAD. Open any variant on gnomad.broadinstitute.org and copy the genetic ancestry table.</p>
+        <div class="ex" id="examples"></div>
+        <table class="counts"><thead><tr><th>Genetic ancestry group</th><th>Allele count (AC)</th><th>Alleles tested (AN)</th></tr></thead><tbody id="cbody"></tbody></table>
+        <p class="hint">Worldwide totals are the sum of all gnomAD groups, so they may exceed the five rows above.</p>
+        <table class="counts"><tbody><tr>
+          <td style="width:46%"><b>Worldwide</b></td>
+          <td><input type="number" id="acw" value="717" min="0"></td>
+          <td><input type="number" id="anw" value="1614096" min="1"></td>
+        </tr></tbody></table>
+      </div>
+
+      <div class="card" style="margin-top:18px">
+        <h2 style="margin-bottom:12px">3. The result</h2>
+        <div id="verdict"></div>
+        <div id="chart"></div>
+        <div class="narr" id="narr"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="p-hbb" hidden>
+  <div class="card">
+    <h2>Real gnomAD data: the HBB gene</h2>
+    <p class="hint">Real allele counts from gnomAD v4: 477 variants were downloaded and the 399 that pass gnomAD's quality filters are used here, judged against the limit you set on the first tab (<b><span id="hlimit"></span></b>). Beta-globin is a good test case: beta-thalassaemia and sickle cell disease are among the most common inherited diseases in South Asia, and several HBB variants are frequent in one population only.</p>
+    <div class="ex" style="margin-top:14px">
+      <button type="button" id="fhid" aria-pressed="false">Show only variants hidden by the worldwide average</button>
+      <button type="button" id="fcod" aria-pressed="false">Show only changes to the protein</button>
+    </div>
+    <div id="hstats" style="margin-top:14px"></div>
+    <div id="htable" style="margin-top:12px"></div>
+  </div>
+</section>
+
+<section id="p-why" hidden></section>
+<section id="p-method" hidden></section>
+
+</main>
+
+<style>
+.tblwrap{overflow-x:auto;border:1px solid var(--line);border-radius:9px}
+table.data{width:100%;border-collapse:collapse;font-size:13.5px;min-width:720px}
+table.data th{position:sticky;top:0;background:var(--card);text-align:left;font-size:12px;color:var(--mut);font-weight:500;padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+table.data td{padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+table.data tr:last-child td{border-bottom:0}
+table.data tbody tr{cursor:pointer}
+table.data tbody tr:hover{background:var(--bg)}
+.num{font-family:'JetBrains Mono',monospace;font-size:12.5px}
+.statrow{display:flex;gap:26px;flex-wrap:wrap}
+.statrow div b{display:block;font-size:26px;font-family:'JetBrains Mono',monospace;font-weight:500;line-height:1.2}
+.statrow div span{font-size:12.5px;color:var(--mut)}
+.prose{max-width:68ch}
+.prose p{margin:0 0 13px}
+.prose h3{margin:22px 0 8px;font-size:17px}
+.prose ul{margin:0 0 13px;padding-left:20px}.prose li{margin-bottom:7px}
+.cite{font-size:13px;color:var(--mut)}
+.note{background:var(--warn);border:1px solid color-mix(in srgb,var(--orange) 25%,transparent);border-radius:9px;padding:13px 15px;font-size:14px;margin:16px 0}
+</style>
+
+<script src="data.js"></script>
+<script>
+(function(){
+"use strict";
+/* ---------- statistics (identical to the Python version, checked against scipy) ---------- */
+function lgamma(z){const g=7,c=[0.99999999999980993,676.5203681218851,-1259.1392167224028,771.32342877765313,-176.61502916214059,12.507343278686905,-0.13857109526572012,9.9843695780195716e-6,1.5056327351493116e-7];if(z<0.5)return Math.log(Math.PI/Math.sin(Math.PI*z))-lgamma(1-z);z-=1;let x=c[0];for(let i=1;i<g+2;i++)x+=c[i]/(z+i);const t=z+g+0.5;return 0.5*Math.log(2*Math.PI)+(z+0.5)*Math.log(t)-t+Math.log(x)}
+function gammainc(a,x){if(x<=0)return 0;const lg=lgamma(a);
+ if(x<a+1){let ap=a,sum=1/a,del=sum;for(let n=0;n<2000;n++){ap++;del*=x/ap;sum+=del;if(Math.abs(del)<Math.abs(sum)*1e-16)break}return sum*Math.exp(-x+a*Math.log(x)-lg)}
+ let b=x+1-a,c=1e300,d=1/b,h=d;for(let i=1;i<2000;i++){const an=-i*(i-a);b+=2;d=an*d+b;if(Math.abs(d)<1e-300)d=1e-300;c=b+an/c;if(Math.abs(c)<1e-300)c=1e-300;d=1/d;const del=d*c;h*=del;if(Math.abs(del-1)<1e-16)break}
+ return 1-Math.exp(-x+a*Math.log(x)-lg)*h}
+function gammaincinv(a,p){if(a<=0)return 0;let lo=0,hi=Math.max(a+10*Math.sqrt(a+1),1);let guard=0;while(gammainc(a,hi)<p&&guard++<200)hi*=2;
+ for(let i=0;i<200;i++){const m=(lo+hi)/2;if(gammainc(a,m)<p)lo=m;else hi=m;if(hi-lo<1e-13*Math.max(1,hi))break}return (lo+hi)/2}
+/** 95% filtering allele frequency: the lowest true frequency that still fits this count. */
+function faf95(ac,an){if(!an||ac<=0)return 0;return gammaincinv(ac,0.05)/an}
+/** Whiffin et al., Genetics in Medicine 19:1151, 2017. */
+function maxCredibleAF(prev,allelic,pen,mode){
+  if(!(prev>0&&prev<=1)||!(allelic>0&&allelic<=1)||!(pen>0&&pen<=1))return NaN;
+  return mode==="recessive" ? Math.sqrt(prev)*allelic/Math.sqrt(pen) : prev*allelic/2/pen;
+}
+const GROUPS=[["afr","African / African American"],["amr","Admixed American"],["eas","East Asian"],["nfe","European (non-Finnish)"],["sas","South Asian"]];
+const MIN_AN=2000;
+const PRESETS={marfan:{prev:3000,allelic:0.015,pen:0.5,mode:"dominant",src:"Whiffin et al. 2017, Table 2. Gives a limit of 5\u00d710\u207b\u2076."},
+ noonan:{prev:1000,allelic:0.10,pen:0.5,mode:"dominant",src:"Whiffin et al. 2017, Table 2. Gives a limit of 1\u00d710\u207b\u2074."},
+ cpvt:{prev:10000,allelic:0.10,pen:0.5,mode:"dominant",src:"Whiffin et al. 2017, Table 2. Gives a limit of 1\u00d710\u207b\u2075."}};
+const EXAMPLES=[
+ {n:"HBB p.Glu122Gln",s:"sas",w:[717,1614096],g:{afr:[5,75026],amr:[5,60018],eas:[0,44880],nfe:[216,1179972],sas:[458,91080]}},
+ {n:"HBB p.Leu92Leu",s:"eas",w:[231,1614020],g:{afr:[0,74920],amr:[0,59992],eas:[227,44876],nfe:[0,1180024],sas:[0,91080]}},
+ {n:"HBB p.His144His",s:"afr",w:[465,1614142],g:{afr:[363,75044],amr:[18,60032],eas:[0,44884],nfe:[58,1179984],sas:[3,91080]}},
+ {n:"A truly rare variant",s:"",w:[3,1614000],g:{afr:[0,75000],amr:[0,60000],eas:[1,44880],nfe:[2,1180000],sas:[0,91080]}}];
+const $=function(id){return document.getElementById(id)};
+const esc=function(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})};
+function sci(x){if(!isFinite(x))return"\u2014";if(x===0)return"0";const e=Math.floor(Math.log10(Math.abs(x)));const m=x/Math.pow(10,e);return m.toFixed(1)+"e"+e}
+function pct(x){if(!isFinite(x))return"\u2014";const v=100*x;return (v>=1?v.toFixed(2):v>=0.01?v.toFixed(3):v.toPrecision(2))+"%"}
+
+/* ---------- state ---------- */
+let mode="dominant";
+function readLimit(){
+  if($("preset").value==="custom"){const v=parseFloat($("manual").value);return (v>0&&v<=1)?v:NaN}
+  return maxCredibleAF(1/ +$("prev").value, +$("alle").value, +$("pen").value, mode);
+}
+function counts(){
+  const g={};GROUPS.forEach(function(p){g[p[0]]=[+$("ac_"+p[0]).value||0,+$("an_"+p[0]).value||0]});
+  return {g:g,w:[+$("acw").value||0,+$("anw").value||0]};
+}
+
+/* ---------- build the count inputs ---------- */
+$("cbody").innerHTML=GROUPS.map(function(p){
+  return '<tr><td>'+p[1]+'</td><td><input type="number" id="ac_'+p[0]+'" min="0" value="0"></td><td><input type="number" id="an_'+p[0]+'" min="0" value="0"></td></tr>';
+}).join("");
+$("examples").innerHTML=EXAMPLES.map(function(e,i){return '<button type="button" data-i="'+i+'">'+esc(e.n)+'</button>'}).join("");
+function loadExample(e){
+  GROUPS.forEach(function(p){const v=e.g[p[0]]||[0,0];$("ac_"+p[0]).value=v[0];$("an_"+p[0]).value=v[1]});
+  $("acw").value=e.w[0];$("anw").value=e.w[1];render();
+}
+$("examples").addEventListener("click",function(ev){const b=ev.target.closest("button");if(b)loadExample(EXAMPLES[+b.dataset.i])});
+
+/* ---------- chart ---------- */
+function chart(rows,limit){
+  const W=640,rowH=34,padL=190,padR=58,H=rows.length*rowH+34;
+  const max=Math.max(limit*1.6,...rows.map(function(r){return r.v}))*1.08||1;
+  const x=function(v){return padL+(W-padL-padR)*Math.min(v/max,1)};
+  let s='<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="Frequency in each group compared with the limit" style="max-width:100%;height:auto;font-family:Inter,sans-serif">';
+  rows.forEach(function(r,i){
+    const y=i*rowH+8,over=r.v>limit;
+    s+='<text x="'+(padL-10)+'" y="'+(y+15)+'" text-anchor="end" font-size="12.5" fill="'+(r.world?"var(--ink)":"var(--mut)")+'"'+(r.world?' font-weight="600"':'')+'>'+esc(r.name)+'</text>';
+    s+='<rect x="'+padL+'" y="'+(y+4)+'" width="'+Math.max(x(r.v)-padL,1.5)+'" height="16" rx="3" fill="'+(over?"var(--orange)":"var(--mut)")+'" opacity="'+(over?1:.45)+'"></rect>';
+    s+='<text x="'+(x(r.v)+6)+'" y="'+(y+17)+'" font-size="11.5" font-family="JetBrains Mono,monospace" fill="var(--mut)">'+(r.v>0?sci(r.v):"0")+'</text>';
+  });
+  const lx=x(limit);
+  s+='<line x1="'+lx+'" y1="0" x2="'+lx+'" y2="'+(H-22)+'" stroke="var(--blue)" stroke-width="1.6" stroke-dasharray="5 4"></line>';
+  s+='<text x="'+lx+'" y="'+(H-7)+'" font-size="11.5" fill="var(--blue)" text-anchor="middle">limit '+sci(limit)+'</text>';
+  return s+"</svg>";
+}
+
+/* ---------- main render ---------- */
+function render(){
+  const limit=readLimit();
+  $("limit").textContent=isFinite(limit)?sci(limit):"\u2014";
+  $("hlimit").textContent=isFinite(limit)?sci(limit):"\u2014";
+  const c=counts(),rows=[];
+  let top=null;
+  GROUPS.forEach(function(p){
+    const v=c.g[p[0]],f=v[1]>=MIN_AN?faf95(v[0],v[1]):0;
+    rows.push({name:p[1],v:f,ac:v[0],an:v[1],key:p[0]});
+    if(!top||f>top.v)top={name:p[1],v:f,ac:v[0],an:v[1],key:p[0]};
+  });
+  const fw=faf95(c.w[0],c.w[1]);
+  rows.push({name:"Worldwide",v:fw,world:true});
+  $("chart").innerHTML=chart(rows,limit);
+
+  const anyData=c.w[1]>0||rows.some(function(r){return r.an>0});
+  const over=top&&top.v>limit, hidden=over&&fw<=limit;
+  let cls="v-ok",title="Not flagged by this rule",sub="No group is above the limit for the disease settings you chose.";
+  if(!isFinite(limit)){cls="";title="Set the disease values";sub="Enter a prevalence, an allelic contribution and a penetrance above 0, or type a limit directly.";}
+  else if(!anyData){cls="";title="Enter the allele counts";sub="Pick one of the examples above, or paste the numbers from gnomAD.";}
+  else if(over){cls="v-flag";title="Candidate for expert review"+(hidden?' <span class="chip">hidden by the worldwide average</span>':"");
+    sub="Too common in "+top.name+" for this disease. "+(hidden?"The worldwide average alone would not have flagged it.":"The worldwide average flags it too.");}
+  $("verdict").innerHTML='<div class="verdict '+cls+'"><span class="dot"></span><div><b>'+title+'</b><p>'+sub+'</p></div></div>';
+
+  if(anyData&&isFinite(limit)&&top){
+    const times=limit>0?top.v/limit:0;
+    $("narr").innerHTML="This variant is most common in <b>"+esc(top.name)+"</b>, where "+top.ac.toLocaleString()+
+      " of "+top.an.toLocaleString()+" alleles carry it ("+pct(top.an?top.ac/top.an:0)+"). Allowing for chance, its frequency there is at least <b>"+
+      sci(top.v)+"</b>. Worldwide it is "+sci(fw)+". A variant that caused this disease should not be more common than "+sci(limit)+", so this group is "+
+      (over?"<b>"+(times>=10?Math.round(times):times.toFixed(1))+"\u00d7 above</b> the limit":"below the limit")+
+      ". "+(over?"This is a candidate for expert review, not a classification.":"");
+  } else $("narr").innerHTML="";
+  if($("htable").childElementCount)renderTable();
+}
+
+/* ---------- disease controls ---------- */
+$("mode").addEventListener("click",function(e){const b=e.target.closest("button");if(!b)return;
+  mode=b.dataset.m;[].forEach.call($("mode").children,function(x){x.setAttribute("aria-pressed",x===b)});render()});
+function applyPreset(){
+  const k=$("preset").value,p=PRESETS[k];
+  const custom=!p;
+  $("dparams").style.display=custom?"none":"";
+  $("manualwrap").style.display=custom?"":"none";
+  $("src").textContent=custom?"No published preset. The default below is a round number, used only to show how the tool behaves.":p.src;
+  if(p){$("prev").value=p.prev;$("alle").value=p.allelic;$("pen").value=p.pen;mode=p.mode;
+    [].forEach.call($("mode").children,function(x){x.setAttribute("aria-pressed",x.dataset.m===p.mode)});}
+  render();
+}
+$("preset").addEventListener("change",applyPreset);
+["prev","alle","pen","manual","acw","anw"].forEach(function(id){$(id).addEventListener("input",render)});
+$("cbody").addEventListener("input",render);
+
+/* ---------- HBB table ---------- */
+const CONS={missense_variant:"missense",synonymous_variant:"synonymous",intron_variant:"intron","3_prime_UTR_variant":"3' UTR",frameshift_variant:"frameshift",stop_gained:"stop gained",stop_lost:"stop lost",stop_retained_variant:"stop retained",splice_region_variant:"splice region",splice_donor_variant:"splice donor",splice_acceptor_variant:"splice acceptor"};
+let HB=null;
+function prepHBB(){
+  HB=(window.HBB||[]).map(function(r){
+    const g={};GROUPS.forEach(function(p,i){const v=r[6+i];g[p[0]]={ac:v[0],an:v[1],f:v[1]>=MIN_AN?faf95(v[0],v[1]):0}});
+    let best=GROUPS[0][0];GROUPS.forEach(function(p){if(g[p[0]].f>g[best].f)best=p[0]});
+    return {id:r[0],p:r[1],c:r[2],q:r[3],acw:r[4],anw:r[5],fw:faf95(r[4],r[5]),g:g,best:best,bf:g[best].f};
+  }).filter(function(r){return r.q===1});
+}
+function renderTable(){
+  if(!HB)prepHBB();
+  const limit=readLimit(),onlyHid=$("fhid").getAttribute("aria-pressed")==="true",onlyCod=$("fcod").getAttribute("aria-pressed")==="true";
+  let rows=HB.filter(function(r){return r.bf>limit});
+  const hidden=rows.filter(function(r){return r.fw<=limit});
+  const stats=[["Variants in this page",HB.length],["Above the limit in one group",rows.length],["Hidden by the worldwide average",hidden.length]];
+  $("hstats").innerHTML='<div class="statrow">'+stats.map(function(s){return "<div><b>"+s[1].toLocaleString()+"</b><span>"+s[0]+"</span></div>"}).join("")+"</div>";
+  if(onlyHid)rows=hidden;
+  if(onlyCod)rows=rows.filter(function(r){return r.p});
+  rows=rows.slice(0,150);
+  if(!rows.length){$("htable").innerHTML='<p class="hint">No variant matches. Lower the limit on the first tab, or turn off a filter.</p>';return}
+  const name={};GROUPS.forEach(function(p){name[p[0]]=p[1]});
+  $("htable").innerHTML='<div class="tblwrap"><table class="data"><thead><tr><th>Variant</th><th>Protein</th><th>Type</th><th>Most common in</th><th>Frequency there</th><th>Worldwide</th><th>Over limit</th><th></th></tr></thead><tbody>'+
+    rows.map(function(r,i){const hid=r.fw<=limit;
+      return '<tr data-i="'+i+'"><td class="num">'+esc(r.id)+'</td><td>'+esc(r.p||"\u2014")+'</td><td>'+esc(CONS[r.c]||r.c)+
+      '</td><td>'+esc(name[r.best])+'</td><td class="num">'+sci(r.bf)+'</td><td class="num">'+sci(r.fw)+
+      '</td><td class="num">'+(r.bf/limit>=10?Math.round(r.bf/limit):(r.bf/limit).toFixed(1))+'\u00d7</td><td>'+(hid?'<span class="chip">hidden</span>':"")+'</td></tr>'}).join("")+
+    '</tbody></table></div><p class="hint">Showing '+rows.length+' variants. Click any row to load it into the calculator.</p>';
+  $("htable").querySelector("tbody").addEventListener("click",function(ev){
+    const tr=ev.target.closest("tr");if(!tr)return;const r=rows[+tr.dataset.i];
+    const g={};GROUPS.forEach(function(p){g[p[0]]=[r.g[p[0]].ac,r.g[p[0]].an]});
+    loadExample({g:g,w:[r.acw,r.anw]});show("check");window.scrollTo({top:0});
+  });
+}
+["fhid","fcod"].forEach(function(id){$(id).addEventListener("click",function(){
+  const b=$(id);b.setAttribute("aria-pressed",b.getAttribute("aria-pressed")!=="true");renderTable()})});
+
+/* ---------- tabs ---------- */
+const PAGES={check:"p-check",hbb:"p-hbb",why:"p-why",method:"p-method"};
+function show(k){
+  Object.keys(PAGES).forEach(function(n){$(PAGES[n]).hidden=n!==k});
+  [].forEach.call(document.querySelectorAll("nav.tabs button"),function(b){b.setAttribute("aria-selected",b.dataset.p===k)});
+  if(k==="hbb")renderTable();
+  if(location.hash.slice(1)!==k)history.replaceState(null,"",k==="check"?location.pathname:"#"+k);
+}
+document.querySelector("nav.tabs").addEventListener("click",function(e){const b=e.target.closest("button");if(b)show(b.dataset.p)});
+addEventListener("hashchange",function(){const k=location.hash.slice(1);if(PAGES[k])show(k)});
+
+/* ---------- static copy ---------- */
+$("p-why").innerHTML='<div class="card prose"><h2>Why this is a real problem</h2>'+
+'<p>Genetic testing compares a person\u2019s DNA against reference databases. One of the strongest arguments that a variant is harmless is that it is <em>common in healthy people</em>: a disease affecting 1 person in 3,000 cannot be caused by a change carried by 1 person in 200.</p>'+
+'<p>That argument depends on knowing the frequency <em>in the right population</em>. Reference databases are dominated by people of European ancestry, so a variant that is common in South Asians, East Asians or Africans can still look rare in the worldwide average, and the evidence for calling it harmless is never applied.</p>'+
+'<h3>What the published work says</h3><ul>'+
+'<li>A 2025 analysis of breast cancer genes found that <b>43.4% of variants private to the South Asian population were not reported in ClinVar at all</b>, compared with 20 to 30% for other populations.</li>'+
+'<li>Work on gnomAD\u2019s local ancestry inference reports that ancestry-specific frequencies are often masked in aggregate estimates, and that resolving them <b>may support reclassifying some variants from uncertain to benign</b>.</li>'+
+'<li>Studies of ClinVar reclassification have found variants common in a single ancestry that had been reported as disease-causing.</li>'+
+'</ul>'+
+'<h3>What that means for a patient</h3>'+
+'<p>An uncertain result is not a neutral outcome. It means no diagnosis, no change in treatment, no testing for relatives, and often years of waiting. The burden falls hardest on exactly the populations the databases under-represent.</p>'+
+'<h3>What FairVUS does, and what it does not do</h3>'+
+'<p>FairVUS applies a published statistical rule to each ancestry group separately instead of to a single worldwide average, and lists the variants a specialist should look at first. It is a <b>triage tool for research</b>. Deciding that a variant is harmless needs family data, laboratory evidence and clinical judgement, and remains the job of qualified people.</p>'+
+'<div class="note"><b>Honest caution.</b> Some real disease-causing variants genuinely are common in one population, especially for recessive conditions. Haemoglobin variants in HBB are the classic example. A flag from this tool is a reason to look, never a reason to dismiss.</div></div>';
+
+$("p-method").innerHTML='<div class="card prose"><h2>Method</h2>'+
+'<h3>1. The highest frequency a disease variant could have</h3>'+
+'<p>From the disease itself, following Whiffin et al., <i>Genetics in Medicine</i> 19:1151 (2017):</p>'+
+'<p class="mono">dominant: prevalence \u00d7 maximum allelic contribution \u00f7 2 \u00f7 penetrance</p>'+
+'<p class="mono">recessive: \u221aprevalence \u00d7 maximum allelic contribution \u00f7 \u221apenetrance</p>'+
+'<p>The three presets reproduce Table 2 of that paper: Marfan 5\u00d710\u207b\u2076, Noonan 1\u00d710\u207b\u2074, CPVT 1\u00d710\u207b\u2075.</p>'+
+'<h3>2. A cautious frequency for each group</h3>'+
+'<p>Seeing 2 copies among 500 people could be luck. The 95% <b>filtering allele frequency</b> is the lowest true frequency that still fits the count observed, so a variant is never flagged on a lucky count. It is computed as the lower bound of a Poisson confidence interval on the allele count, and matches the values gnomAD publishes.</p>'+
+'<p>A group is used only when at least 2,000 alleles were tested in it.</p>'+
+'<h3>3. The flag</h3>'+
+'<p>If the cautious frequency in <em>any</em> large group is above the limit, the variant is a candidate for expert review. When the worldwide value stays below the limit, it is marked <span class="chip">hidden</span>: a single worldwide average would have missed it.</p>'+
+'<h2 style="margin-top:26px">Limits of this page</h2><ul>'+
+'<li><b>One gene is bundled.</b> A published page cannot call an outside service, so the real data here is the HBB gene: 399 variants from gnomAD v4 that pass its quality filters, out of 477 downloaded. They cover one part of the gene, so famous variants such as HbE and HbS are not among them. The calculator works for any variant whose counts you paste in. The Python version of FairVUS reads any gene straight from the gnomAD API.</li>'+
+'<li><b>No ClinVar labels on this page.</b> Variants are judged only on frequency. The Python version adds each variant\u2019s ClinVar classification and benchmarks the rule against variants experts have already classified.</li>'+
+'<li><b>Frequency is one kind of evidence.</b> It cannot classify a variant on its own.</li>'+
+'<li><b>Ancestry groups are broad.</b> \u201cSouth Asian\u201d covers many very different populations, and a variant common in one community can be diluted in the group average.</li>'+
+'<li><b>Absence is not rarity.</b> A variant missing from gnomAD is not proven rare, especially in under-studied populations.</li>'+
+'<li><b>Founder effects, recessive disease and low penetrance</b> all produce legitimate high-frequency disease variants. The HBB gene is a deliberate reminder of this.</li>'+
+'</ul>'+
+'<h3>Data and sources</h3><ul class="cite">'+
+'<li>Allele counts: gnomAD v4 joint frequencies, gnomad.broadinstitute.org</li>'+
+'<li>Frequency limit: Whiffin N, Minikel E, Walsh R, et al. <i>Genetics in Medicine</i> 19:1151\u20131158 (2017)</li>'+
+'<li>South Asian reporting gap: Putative breast cancer risk variants from populations of South Asian ancestry are under-represented in public variant classification databases (2025)</li>'+
+'<li>Ancestry-specific frequencies: Improved allele frequencies in gnomAD through local ancestry inference, <i>Nature Communications</i> (2025)</li>'+
+'</ul></div>';
+
+/* ---------- start ---------- */
+applyPreset();
+loadExample(EXAMPLES[0]);
+const k=location.hash.slice(1);show(PAGES[k]?k:"check");
+})();
+</script>
+
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body></html>
