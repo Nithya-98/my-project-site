@@ -267,6 +267,48 @@ that size, has about a **3% chance** of being called too common and **no chance*
 **Thresholds are not detectors.** They settle variants clearly on one side. Variants near the line
 stay unresolved almost regardless of cohort size — a property of the question, not of the data.
 
+
+## The eighth finding: the result holds at twelve times the scale
+
+On 13 genes, 29% of ClinGen gene-disease assertions were not established. That could have been an
+artefact of a small hand-picked panel, so the panel was expanded to **154 genes and 275 assertions**.
+
+| | Assertions | Not established | Rate |
+|---|---:|---:|---:|
+| Original 13 genes | 38 | 11 | 28.9% |
+| Expansion (141 genes) | 237 | 54 | 22.8% |
+| **Combined** | **275** | **65** | **23.6%** |
+
+Fisher exact p = 0.41 between the two panels — no detectable difference. **The finding holds**
+(95% CI 18.9-28.9%).
+
+### Scaling up found something new
+
+Disputed gene-disease links are not spread evenly. They cluster hard by disease area.
+
+| Disease area | Genes | Assertions | Not established |
+|---|---:|---:|---:|
+| Inherited cardiac | 22 | 58 | **41%** |
+| Hereditary cancer | 30 | 63 | 35% |
+| Renal/eye/ear/muscle/blood | 40 | 57 | 9% |
+| Neurological | 29 | 32 | 6% |
+| Metabolic / endocrine | 20 | 27 | **4%** |
+
+chi-square across five areas: **p = 9.0x10^-7**. Cardiac vs metabolic: odds ratio 18.4,
+Fisher exact p = 2.4x10^-4. A gene-disease claim in cardiac genetics is about **11x more likely**
+to be unestablished than one in metabolic genetics.
+
+**This is about curation, not biology.** Cardiac and cancer panels were among the first curated at
+scale and carry many candidate genes proposed before exome sequencing, so there is more for ClinGen
+to have disputed. A low rate can mean the links are solid *or* that fewer have been examined. The
+denominator is assertions ClinGen has made, not every claim in the literature.
+
+**52 of 154 genes (34%)** have at least one recessive disease, where the dominant default gives the
+wrong threshold.
+
+What this panel is **not**: variant-level data. Only HBB carries per-ancestry allele counts, so the
+power analysis cannot run on the other 141 genes.
+
 ## Research-integrity features
 
 - **Sources tab** — every database with its release, retrieval date, genome build, what it is used
@@ -304,7 +346,7 @@ Setting South Asian to 500,000 people moves that group's horizon from 1 in 456 t
 past the Marfan threshold — taking the panel from 1 of 5 groups resolvable to 2 of 5, and dropping
 the cost to close from $531 m to $404 m at $500 per genome.
 
-## The sixteen views
+## The eighteen views
 
 | View | What it answers |
 |---|---|
@@ -319,12 +361,41 @@ the cost to close from $531 m to $404 m at $500 per genome.
 | **VUS atlas** | 104,136 real ClinVar classifications across 13 genes, review quality, the constraint test, against the power limit |
 | **Spectrum** | All five ClinVar classes and every variant type against the power verdict; pathogenic-variant quality check |
 | **Disparity** | Which variants genuinely differ by ancestry: 1,900 tests, FDR-controlled |
+| **Panel** | 154 genes, 275 ClinGen assertions: the 13-gene finding tested at scale |
 | **Clinical** | ClinGen's grading of all 38 gene-disease assertions, inheritance, dosage sensitivity |
 | **Evidence** | PubMed and PDB: research attention against cohort size, and evidence supply per variant |
 | **Example** | One variant worked end to end in six steps, every number shown |
 | **Method** | The four-step derivation, failure modes, glossary, citations |
+| **Audit** | 40 checks recomputing every published figure, plus a SHA-256 file manifest |
 | **Sources** | Every database, release, retrieval date, build and licence; downloadable analysis record |
 
+
+
+## Audit: every published figure recomputed from source
+
+A dashboard can display a number that no longer matches the data behind it. So every figure on this
+page is recomputed from its source file and checked.
+
+**40 checks. 0 failures.**
+
+| Group | What is verified |
+|---|---|
+| Variant record integrity | IDs parse, no duplicates, one chromosome, contiguous 1,222 bp region, 10 fields per row |
+| Allele arithmetic | ac <= an per group and worldwide, no negatives, group sums never exceed worldwide, frequencies in [0,1], cohort sizes match the published horizon figures |
+| Cross-file references | Every ClinVar join and every disparity result maps to a real variant (0 orphans); gene sets nest correctly across all five data files; every ac/an in disparity.js re-read from data.js |
+| Headline figures | 104,136 ClinVar total, 35,055 uncertain, 49,553 unsettled, 61.0% at 0-1 star, 275 panel assertions, 65 not established (23.6%), 52 recessive genes, 77 significant disparities |
+| Provenance | Source, build, retrieval date, ClinVar release identical across files, groups declared, coverage caveat present |
+
+Plus a **SHA-256 manifest** of all ten files. If a file changes, its checksum changes, and the
+figures are no longer the audited ones.
+
+### What the audit cannot tell you
+
+- It checks that the page agrees with *its own data*. It cannot check the data against gnomAD,
+  ClinVar or ClinGen — that needs a re-fetch.
+- It checks arithmetic and references, not scientific judgement. A number can be internally
+  consistent and still answer the wrong question.
+- **Passing is the floor, not the ceiling.** It means nothing is broken, not that anything is important.
 
 ## Verify it yourself
 
@@ -377,7 +448,7 @@ test suite therefore checks each side of the boundary rather than equality on it
 ## Put it online for free (GitHub Pages)
 
 1. On github.com click **New repository**. Name it `fairvus`. Choose **Public**. Create it.
-2. Click **uploading an existing file** and drag in all ten files.
+2. Click **uploading an existing file** and drag in all twelve files.
 3. Open **Settings**, then **Pages** in the left menu.
 4. Set Source to **Deploy from a branch**, branch **main**, folder **/ (root)**. Save.
 5. Wait two or three minutes and reload. Your address appears at the top.
@@ -397,3 +468,5 @@ but untested, so check it once the site is up.
 | `evidence.js` | PubMed article counts and RCSB PDB structure counts |
 | `hbb_clinvar.js` | 255 per-variant ClinVar records joined to HBB by variant id |
 | `disparity.js` | 77 FDR-significant ancestry enrichments across 72 variants |
+| `panel.js` | ClinGen validity for 154 genes, 275 assertions |
+| `qa.js` | The 40-check audit result and file manifest |

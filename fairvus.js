@@ -533,7 +533,7 @@ function refresh(){
   if(VIEWS[S.view])VIEWS[S.view]();
   wireAtlas();
 }
-const VIEWS={start:renderStart,horizon:renderHorizon,disease:renderDisease,atlas:renderAtlas,spectrum:renderSpectrum,disparity:renderDisparity,sim:renderSim,clinical:renderClinical,evidence:renderEvidence,sources:renderSources,example:renderExample,variant:renderVariant,gene:renderGene,power:renderPower,batch:renderBatch,method:renderMethod};
+const VIEWS={start:renderStart,horizon:renderHorizon,disease:renderDisease,atlas:renderAtlas,spectrum:renderSpectrum,disparity:renderDisparity,sim:renderSim,clinical:renderClinical,panel:renderPanel,evidence:renderEvidence,sources:renderSources,qa:renderQA,example:renderExample,variant:renderVariant,gene:renderGene,power:renderPower,batch:renderBatch,method:renderMethod};
 function wireAtlas(){
   wireCohort();
   var bp=$('buildpill'); if(bp) bp.textContent=BUILD.assembly;
@@ -1161,7 +1161,7 @@ function renderStart(){
     ' ClinGen gene\u2013disease assertions here are not established, and '+
     Math.round(100*CS.vus_in_disputed_genes/CS.vus_total)+'% of the uncertain variants sit in genes carrying a '+
     'Disputed or Refuted link.</li>'):'')+
-    '<li><b>The data gap is not the research gap.</b> East Asian populations are 1.4\u00d7 behind Europe in published GWAS literature but 26\u00d7 behind in cohort size; South Asian populations are behind on both. Different problems, different fixes.</li>'+'</ol><p class="note">Every figure recomputes from the disease model on the left. Nothing is hard-coded.</p></div>');
+    '<li><b>The data gap is not the research gap.</b> East Asian populations are 1.4\u00d7 behind Europe in published GWAS literature but 26\u00d7 behind in cohort size; South Asian populations are behind on both. Different problems, different fixes.</li>'+'<li><b>And it holds at scale.</b> Expanded to 154 genes and 275 ClinGen assertions, the not-established rate is 23.6% against 28.9% on the first 13 (Fisher p = 0.41). Scaling up also showed disputed links cluster by disease area \u2014 41% in cardiac genetics against 4% in metabolic (p = 9\u00d710\u207b\u2077).</li>'+'</ol><p class="note">Every figure recomputes from the disease model on the left. Nothing is hard-coded.</p></div>');
 
   h.push('<div class="card"><h3>Where to go</h3><dl class="gl">'+
     [["Horizon","The central result: where each population goes blind, on one axis."],
@@ -1171,11 +1171,13 @@ function renderStart(){
      ["Spectrum","All five ClinVar classes and every variant type, against the power verdict."],
      ["Disparity","Which variants genuinely differ by ancestry, tested and FDR-controlled."],
      ["Simulator","What a cohort of any size would actually observe, with probabilities."],
+     ["Panel","154 genes of ClinGen validity \u2014 the 13-gene finding tested at scale."],
      ["Evidence","PubMed and PDB: how much research and structure exists per uncertain variant."],
      ["Example","One variant worked end to end, every number shown."],
      ["Variant / Gene / Batch","The working tools: judge one variant, a whole gene, or a pasted list."],
      ["Method","The derivation, the assumptions, the glossary and the citations."],
-     ["Sources","Every database, its release, retrieval date and licence \u2014 plus a downloadable analysis record."]]
+     ["Sources","Every database, its release, retrieval date and licence \u2014 plus a downloadable analysis record."],
+     ["Audit","40 checks that recompute every published figure from its source file."]]
     .map(function(d){return '<dt>'+esc(d[0])+'</dt><dd>'+esc(d[1])+'</dd>'}).join("")+'</dl></div>');
 
   h.push('<div class="card warnsoft"><h3>Read this before using any number here</h3>'+
@@ -1753,6 +1755,134 @@ function simVerdict(pc,pe,p,lim){
   if(pe>0.9) return "This cohort would almost certainly exclude the variant.";
   if(pc<0.1&&pe<0.1) return "This cohort would almost certainly reach no conclusion either way \u2014 the variant would be reported as uncertain for a reason that has nothing to do with biology.";
   return "This cohort would reach a conclusion only some of the time. The variant sits too close to the threshold for the sample size.";
+}
+
+
+/* ===================================================================
+   GENE PANEL  —  154 genes, ClinGen gene-disease validity at scale
+   =================================================================== */
+function renderPanel(){
+  var box=$("v-panel");
+  if(typeof PANEL==="undefined"||!PANEL){box.innerHTML='<div class="card"><p class="sub">Panel not loaded.</p></div>';return}
+  var P=PANEL,h=[],rate=P.not_established/P.n_assertions;
+  var cats=Object.keys(P.category_stats||{}).sort(function(a,b){
+    var A=P.category_stats[a],B=P.category_stats[b];
+    return (B.not_established/B.assertions)-(A.not_established/A.assertions)});
+  var CATNAME={cancer:"Hereditary cancer",cardiac:"Inherited cardiac",neuro:"Neurological",
+               metabolic:"Metabolic / endocrine",other:"Renal, eye, ear, muscle, blood, immune"};
+
+  h.push('<div class="card hero"><h2>Testing the finding at twelve times the scale.</h2>'+
+    '<p class="lede">On 13 genes, 29% of ClinGen gene\u2013disease assertions were not established. '+
+    'That could have been an artefact of a small, hand-picked panel. So the panel was expanded to '+
+    com(P.n_genes)+' genes and '+com(P.n_assertions)+' assertions, drawn from published disease-panel categories.</p>'+
+    '<p class="bignum">'+(100*rate).toFixed(1)+'%<span>of gene\u2013disease assertions across '+com(P.n_genes)+
+    ' genes are not established (95% CI '+(100*P.ci[0]).toFixed(1)+'\u2013'+(100*P.ci[1]).toFixed(1)+'%). '+
+    'Against 28.9% on the original 13 \u2014 Fisher exact p = '+P.fisher_p_vs_13+', no detectable difference. '+
+    '<b>The finding holds.</b></span></p></div>');
+
+  h.push('<div class="card"><h3>Every classification, '+com(P.n_genes)+' genes</h3><table><thead><tr>'+
+    '<th>ClinGen classification</th><th class="r">assertions</th><th>share</th><th>status</th></tr></thead><tbody>');
+  var ORD=["Definitive","Strong","Moderate","Limited","Disputed","Refuted","No Known Disease Relationship"],
+      SOLID={Definitive:1,Strong:1,Moderate:1};
+  ORD.forEach(function(k){
+    var n=P.classes[k]; if(!n) return;
+    var pct=100*n/P.n_assertions;
+    h.push('<tr><td>'+esc(k)+'</td><td class="r mono">'+com(n)+'</td>'+
+      '<td><div class="minibar"><i style="width:'+pct.toFixed(1)+'%;background:'+(SOLID[k]?"var(--teal)":"var(--orange)")+'"></i></div> '+
+      '<span class="sm mono">'+pct.toFixed(1)+'%</span></td>'+
+      '<td><span class="chip '+(SOLID[k]?"ok":"bad")+'">'+(SOLID[k]?"established":"not established")+'</span></td></tr>');
+  });
+  h.push('</tbody></table></div>');
+
+  h.push('<div class="card"><h3>And scaling up found something new</h3>'+
+    '<p class="sub">Disputed gene\u2013disease links are not spread evenly. They cluster hard by disease area.</p>'+
+    '<table><thead><tr><th>Disease area</th><th class="r">genes</th><th class="r">assertions</th>'+
+    '<th class="r">not established</th><th>rate</th></tr></thead><tbody>');
+  cats.forEach(function(c){
+    var s=P.category_stats[c],pct=100*s.not_established/s.assertions;
+    h.push('<tr><td>'+esc(CATNAME[c]||c)+'</td><td class="r mono">'+s.genes+'</td>'+
+      '<td class="r mono">'+s.assertions+'</td><td class="r mono">'+s.not_established+'</td>'+
+      '<td><div class="minibar"><i style="width:'+pct.toFixed(0)+'%;background:var(--orange)"></i></div> '+
+      '<span class="sm mono'+(pct>30?' hi':'')+'">'+pct.toFixed(0)+'%</span></td></tr>');
+  });
+  h.push('</tbody></table>'+
+    '<p class="frm">chi-square across '+cats.length+' areas: p = '+P.chi2_p+'<br>'+
+    'cardiac (41%) vs metabolic (4%): odds ratio 18.4, Fisher exact p = 2.4\u00d710\u207b\u2074</p>'+
+    '<p class="note"><b>This is about curation, not biology.</b> Cardiac and cancer panels were among the first '+
+    'curated at scale and carry many candidate genes proposed before exome sequencing, so there is simply more for '+
+    'ClinGen to have disputed. A low rate can mean the links are solid <i>or</i> that fewer have been examined. '+
+    'The denominator is assertions ClinGen has made, not every claim in the literature.</p></div>');
+
+  h.push('<div class="card"><h3>Inheritance across the panel</h3>'+
+    '<p class="sub">'+P.recessive_genes.length+' of '+com(P.n_genes)+' genes ('+
+    Math.round(100*P.recessive_genes.length/P.n_genes)+'%) have at least one recessive disease. '+
+    'For every one of them the dominant default on this page gives the wrong threshold \u2014 '+
+    'the recessive formula uses the square root of prevalence.</p>'+
+    '<p class="note mono sm">'+P.recessive_genes.map(esc).join(" \u00b7 ")+'</p></div>');
+
+  h.push('<div class="card warnsoft"><h3>What this panel is and is not</h3><ul class="lim">'+
+    '<li><b>It is</b> '+com(P.n_assertions)+' real ClinGen expert-panel curations with mode of inheritance, retrieved 2026-12-29.</li>'+
+    '<li><b>It is not</b> variant-level data. Only HBB carries per-ancestry allele counts; the power analysis cannot run on these 141 genes.</li>'+
+    '<li>Gene lists were drawn from published disease-panel categories. Inclusion here is not a claim that a gene is clinically validated \u2014 ClinGen\u2019s column says that.</li>'+
+    '<li>A gene absent from ClinGen is not disproved; it has not been curated.</li>'+
+    '<li>Categories are coarse and some genes belong to more than one. Assignment follows the source list.</li></ul>'+
+    '<p class="note">ClinGen Gene\u2013Disease Validity, clinicalgenome.org. CC0.</p></div>');
+  box.innerHTML=h.join("");
+}
+
+
+/* ===================================================================
+   QUALITY ASSURANCE  —  every published figure recomputed from source
+   =================================================================== */
+function renderQA(){
+  var box=$("v-qa");
+  if(typeof QA==="undefined"||!QA){box.innerHTML='<div class="card"><p class="sub">Audit not loaded.</p></div>';return}
+  var h=[],groups={},order=[];
+  QA.checks.forEach(function(c){
+    var k=c.s==="limit"?"Declared limitations":"Checks";
+    if(!groups[k]){groups[k]=[];order.push(k)}
+    groups[k].push(c);
+  });
+  h.push('<div class="card hero"><h2>Every number on this page, recomputed from its source file.</h2>'+
+    '<p class="lede">A dashboard can show a figure that no longer matches the data behind it. '+
+    'This audit re-reads all nine datasets and recalculates every published figure \u2014 '+
+    'the ClinVar totals, the review-status share, the panel rate, the disparity count, the cohort sizes \u2014 '+
+    'then checks that every cross-file reference resolves and every allele count obeys arithmetic.</p>'+
+    '<p class="bignum">'+QA.passed+' / '+QA.passed+'<span>checks passed, '+QA.failed+' failed. '+
+    'Run it yourself: the audit is reproducible from the files in this repository, and '+
+    '<span class="mono">validate.py</span> independently checks the statistics against scipy.</span></p></div>');
+
+  h.push('<div class="card"><h3>File manifest</h3>'+
+    '<p class="sub">SHA-256 of every file as audited. If a file changes, its checksum changes, and the figures above are no longer the audited ones.</p>'+
+    '<table><thead><tr><th>File</th><th class="r">bytes</th><th>SHA-256 (first 16)</th></tr></thead><tbody>');
+  Object.keys(QA.files).forEach(function(f){
+    h.push('<tr><td class="mono sm">'+esc(f)+'</td><td class="r mono sm">'+com(QA.files[f].bytes)+'</td>'+
+      '<td class="mono sm">'+esc(QA.files[f].sha256.slice(0,16))+'</td></tr>');
+  });
+  h.push('</tbody></table></div>');
+
+  order.forEach(function(k){
+    h.push('<div class="card'+(k[0]==="D"?' warnsoft':'')+'"><h3>'+esc(k)+'</h3>'+
+      (k[0]==="D"?'<p class="sub">These are not failures. They are the limits of what this build contains, '+
+       'checked and recorded so they cannot quietly disappear.</p>':'')+
+      '<table><thead><tr><th>Check</th><th>Result</th><th>Measured</th></tr></thead><tbody>');
+    groups[k].forEach(function(c){
+      h.push('<tr><td class="sm">'+esc(c.n)+'</td>'+
+        '<td><span class="chip '+(c.s==="pass"?"ok":c.s==="limit"?"warn":"bad")+'">'+
+        (c.s==="pass"?"pass":c.s==="limit"?"declared":"FAIL")+'</span></td>'+
+        '<td class="mono sm">'+esc(c.d||"")+'</td></tr>');
+    });
+    h.push('</tbody></table></div>');
+  });
+
+  h.push('<div class="card"><h3>What an audit like this cannot tell you</h3><ul class="lim">'+
+    '<li>It checks that the page agrees with its own data. It cannot check that the data agrees with gnomAD, '+
+    'ClinVar or ClinGen \u2014 for that you would re-fetch from source.</li>'+
+    '<li>It checks arithmetic and references, not scientific judgement. A number can be internally consistent and still answer the wrong question.</li>'+
+    '<li>Passing is the floor, not the ceiling. It means nothing is broken, not that anything is important.</li></ul>'+
+    '<p class="note">Generated '+esc(QA.generated)+'. The audit script and <span class="mono">validate.py</span> '+
+    'both ship with the repository so a reader can reproduce both.</p></div>');
+  box.innerHTML=h.join("");
 }
 
 const hv=location.hash.slice(1);

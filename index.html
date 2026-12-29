@@ -146,6 +146,7 @@ nav.vt button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--tea
   <button role="tab" data-v="spectrum" aria-selected="false">Spectrum</button>
   <button role="tab" data-v="disparity" aria-selected="false">Disparity</button>
   <button role="tab" data-v="clinical" aria-selected="false">Clinical</button>
+  <button role="tab" data-v="panel" aria-selected="false">Panel</button>
   <button role="tab" data-v="evidence" aria-selected="false">Evidence</button>
   <button role="tab" data-v="example" aria-selected="false">Example</button>
   <button role="tab" data-v="variant" aria-selected="false">Variant</button>
@@ -155,6 +156,7 @@ nav.vt button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--tea
   <button role="tab" data-v="batch" aria-selected="false">Batch</button>
   <button role="tab" data-v="method" aria-selected="false">Method</button>
   <button role="tab" data-v="sources" aria-selected="false">Sources</button>
+  <button role="tab" data-v="qa" aria-selected="false">Audit</button>
 </div></nav>
 
 <style>
@@ -225,6 +227,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--teal);outline-of
   <section id="v-spectrum" hidden></section>
   <section id="v-disparity" hidden></section>
   <section id="v-clinical" hidden></section>
+  <section id="v-panel" hidden></section>
   <section id="v-evidence" hidden></section>
   <section id="v-example" hidden></section>
   <section id="v-variant" hidden></section>
@@ -234,6 +237,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--teal);outline-of
   <section id="v-batch" hidden></section>
   <section id="v-method" hidden></section>
   <section id="v-sources" hidden></section>
+  <section id="v-qa" hidden></section>
 </div>
 
 </div></main>
@@ -276,6 +280,8 @@ td.n,th.n{text-align:right;font-family:'JetBrains Mono',monospace;font-size:12.5
 <script src="evidence.js"></script>
 <script src="hbb_clinvar.js"></script>
 <script src="disparity.js"></script>
+<script src="panel.js"></script>
+<script src="qa.js"></script>
 <script src="fairvus.js"></script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 </body></html>
